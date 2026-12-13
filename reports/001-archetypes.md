@@ -30,6 +30,8 @@ Run 1 was stopped after one turn (the debater guessed URLs instead of reading se
 4. **Late rounds repeat.** Little new information after roughly round 7.
 
 ## Limits
+- Found on 2026-12-13: the harness dropped argument text that a debater wrote in the same message as a tool call. In run 3,
+  turns 9 and 13 (of 22) appear to be affected, so the other side and the moderator saw a shortened argument. Fixed since.
 - One topic, one run per configuration, same speaking order both times.
 - Run 3 was not independently audited. The research hints given to each side were written by the harness author, so its
   improvement over run 2 cannot be attributed to the harness alone.
