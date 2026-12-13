@@ -27,6 +27,7 @@ from pathlib import Path
 import requests
 
 import crux
+import quotes
 import sources
 
 SERVER = "http://127.0.0.1:8080/v1/chat/completions"
@@ -38,26 +39,14 @@ MIN_ROUNDS_BEFORE_CLOSING = 4
 HERE = Path(__file__).parent
 
 
-def _norm(text: str) -> str:
-    text = text.lower().replace("’", "'").replace("‘", "'").replace("“", '"').replace("”", '"')
-    return re.sub(r"[^a-z0-9]+", " ", text).strip()
-
-
 def unverified_quotes(text: str, registry) -> list[str]:
     """Quotations (>= 6 words) in `text` that appear in none of the sources read so far.
 
-    Not proof of fabrication (a quote may come from an unread page or be paraphrased) but a strong
-    prompt for the other debater and the moderator to check.
+    Not proof of fabrication (a quote may come from an unread page) but a strong prompt for the other debater and
+    the moderator to check.
     """
-    corpus = " ".join(_norm(registry.text(sid)) for sid in registry.items)
-    out = []
-    # opening quote: start/space/bracket before it, non-space after; closing quote: non-space before, space/punct/end after
-    pattern = r'(?:(?<=^)|(?<=[\s(\[]))["“](?=\S)([^"“”\n]{25,400}?)(?<=\S)["”](?=$|[\s.,;:!?)\]])'
-    for q in re.findall(pattern, text, re.M):
-        nq = _norm(q)
-        if len(nq.split()) >= 6 and nq not in corpus:
-            out.append(q.strip())
-    return out
+    docs = [registry.text(sid) for sid in registry.items]
+    return [q for q in quotes.quoted_spans(text, 6) if not any(quotes.find(q, d) for d in docs)]
 
 
 def est_tokens(text: str) -> int:
@@ -112,6 +101,7 @@ class LLM:
     def __init__(self, log_path: Path, thinking: bool = True):
         self.log_path = log_path
         self.thinking = thinking
+        self.used = 0          # completion tokens so far
 
     def chat(self, messages, role, tools=None, thinking=None, max_tokens=None, meta=None):
         thinking = self.thinking if thinking is None else thinking
@@ -133,6 +123,7 @@ class LLM:
         choice = data["choices"][0]
         msg = choice["message"]
         usage = data.get("usage", {})
+        self.used += usage.get("completion_tokens") or 0
         entry = {
             "ts": datetime.now().isoformat(timespec="seconds"),
             "role": role,
@@ -390,31 +381,46 @@ class Debate:
 
     # ---- automatic citation audit (advisory)
     def audit_citations(self, text: str, n: int) -> list:
-        """Check [S#]-cited sentences against the best-matching passages of the cited source."""
+        """Check [S#]-cited sentences against the cited source: quotations are looked up in the whole document first."""
         def words(x):
             return set(re.findall(r"[a-z]{4,}", x.lower()))
 
         items = []
-        for sent in re.split(r"(?<=[.!?])\s+", text):
+        for sent in quotes.sentences(text):
             ids = [f"S{i}" for i in re.findall(r"S(\d+)", " ".join(re.findall(r"\[(S\d+[^\]]*)\]", sent)))]
             ids = [i for i in dict.fromkeys(ids) if i in self.reg.items]
             if ids and len(sent) > 50:
-                items.append((sent.strip(), ids))
-        items = sorted(items, key=lambda x: -len(x[0]))[:6]
+                items.append((sent, ids))
+        items = sorted(items, key=lambda x: (not quotes.quoted_spans(x[0], 3), -len(x[0])))[:6]   # quoting sentences first
         if not items:
             return []
-        blocks = []
+        blocks, checks = [], []
         for k, (sent, ids) in enumerate(items, 1):
-            sw = words(sent)
-            best = []
-            for sid in ids[:2]:
-                src = self.reg.text(sid)
-                wins = [(len(sw & words(src[i: i + 800])), i) for i in range(0, max(1, len(src)), 500)]
-                for score, i in sorted(wins, reverse=True)[:2]:
-                    best.append(f"({sid}) ...{src[i: i + 800]}...")
-            blocks.append(f"CLAIM {k}: {sent}\nPASSAGES:\n" + "\n".join(best))
+            passages, lines = [], []
+            for q in quotes.quoted_spans(sent, 3)[:4]:
+                for sid in ids + [i for i in self.reg.items if i not in ids]:
+                    src = self.reg.text(sid)
+                    hit = quotes.find(q, src)
+                    if hit:
+                        where = f"found verbatim in {sid}" + ("" if sid in ids else f" (NOT in the cited {', '.join(ids)})")
+                        lines.append(f'"{q[:80]}" {where}')
+                        passages.append(f"({sid}) ...{src[max(0, hit[0] - 400): min(hit[1], hit[0] + 900) + 400]}...")
+                        break
+                else:
+                    lines.append(f'"{q[:80]}" NOT found in any source read')
+            if not passages:          # nothing quoted or nothing located: fall back to the best-matching windows
+                sw = words(sent)
+                for sid in ids[:2]:
+                    src = self.reg.text(sid)
+                    wins = [(len(sw & words(src[i: i + 800])), i) for i in range(0, max(1, len(src)), 500)]
+                    passages += [f"({sid}) ...{src[i: i + 800]}..." for _, i in sorted(wins, reverse=True)[:3]]
+            checks.append(lines)
+            blocks.append(f"CLAIM {k}: {sent}\n" + ("QUOTE CHECK (exact search of the whole document): " + "; ".join(lines) + "\n" if lines else "")
+                          + "PASSAGES:\n" + "\n".join(passages))
         prompt = ("Check each CLAIM against the PASSAGES retrieved from the cited source. The retrieval is automatic and may miss the right "
-                  "part of a long page, so use verdict \"not-found\" (not \"wrong\") if the passages do not show the claim.\n\n"
+                  "part of a long page, so use verdict \"not-found\" (not \"wrong\") if the passages do not show the claim. The QUOTE CHECK "
+                  "lines are exact and authoritative about wording: do not report a found quotation as missing; judge whether the "
+                  "passage supports what the claim uses it for.\n\n"
                   + "\n\n".join(blocks) +
                   '\n\nReturn ONLY JSON: {"results": [{"claim": <number>, "verdict": "supported"|"partly"|"not-found", "note": "<=25 words: what differs"}]}')
         msg, _ = self.llm.chat([{"role": "system", "content": MODERATOR_SYSTEM}, {"role": "user", "content": prompt}],
@@ -424,7 +430,8 @@ class Debate:
         for r in data.get("results", []):
             k = int(r.get("claim", 0)) - 1
             if 0 <= k < len(items) and r.get("verdict") != "supported":
-                out.append({"claim": items[k][0][:220], "verdict": r.get("verdict"), "note": r.get("note", "")})
+                note = r.get("note", "") + (" | quote check: " + "; ".join(checks[k]) if checks[k] else "")
+                out.append({"claim": items[k][0][:220], "verdict": r.get("verdict"), "note": note})
         print(f"  citation audit: {len(items)} checked, {len(out)} flagged", flush=True)
         return out
 
