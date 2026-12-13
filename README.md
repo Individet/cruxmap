@@ -16,7 +16,7 @@ sources (a glossary and primary texts each) and the same model.
 | `converge` (default) | reach a joint statement both can honestly endorse | `topics/archetypes.json` |
 | `crux` | map the disputed premises, deepest first, and what one must accept to take each side | `topics/marxism-objectivism.json` |
 
-`crux` mode is new: it has passed the offline flow test, and no full live run has been reviewed yet.
+`crux` mode has had one full live run (`reports/002-marxist-vs-objectivist.md`).
 
 ## Run
 
