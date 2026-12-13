@@ -225,16 +225,16 @@ def parse_state_block(text: str) -> tuple[str, dict]:
 
 
 def recover_draft(final: str, drafts: list) -> str:
-    """The model sometimes writes its argument next to a tool call and then sends only a stub or the STATE block.
+    """The model sometimes writes its argument next to a tool call and then sends only a short addendum or the STATE block.
 
-    If the final message has little prose of its own, put the longest such draft back in front of it.
+    If a draft of argument length exists and the final message is not itself a full argument, join the two.
     """
-    prose = final.partition("=== STATE ===")[0].strip()
-    best = max(drafts, key=len, default="")
-    if len(prose) >= 400 or len(best) < 400 or len(best) <= len(prose):
+    prose, sep, tail = final.partition("=== STATE ===")
+    prose = prose.strip()
+    best = max(drafts, key=len, default="").partition("=== STATE ===")[0].strip()
+    if len(best) < 1200 or len(prose) >= 2000 or best in prose:   # short drafts are planning notes; long finals are complete
         return final
-    state = final[final.find("=== STATE ==="):] if "=== STATE ===" in final else ""
-    return best.partition("=== STATE ===")[0].strip() + ("\n" + state if state else "")
+    return "\n\n".join(x for x in (best, prose) if x) + ("\n" + sep + tail if sep else "")
 
 
 def extract_json(text: str):
@@ -542,13 +542,19 @@ class Debate:
         return False
 
     # ---- main loop
+    def half_round(self) -> bool:
+        t = self.state.turns
+        return bool(t) and t[-1].get("kind") == "argument" and t[-1].get("who") == "A"
+
     def run(self):
         s = self.state
         print(f"Debate: {self.topic.question[:100]}...\nrun dir: {self.dir}", flush=True)
         while s.round < self.max_rounds and not s.agreed:
-            s.round += 1
+            half = self.half_round()      # resumed between A's turn and B's reply
+            if not half:
+                s.round += 1
             print(f"== round {s.round}", flush=True)
-            for who in ("A", "B"):
+            for who in (("B",) if half else ("A", "B")):
                 if s.round == 1 and who == "A":
                     task = ("Give your opening statement. First research: search, then READ (read_source) at least two articles in full "
                             "that are relevant to your side; use exact URLs from the search results. Do not argue before you have read. Then state your position, your two or three strongest arguments with "
@@ -639,7 +645,7 @@ def main():
     if args.resume:
         d.load()
         h = d.state.mod_history
-        if d.state.turns and (not h or h[-1]["round"] < d.state.round):   # catch the ledger up after an interrupted/failed moderation
+        if d.state.turns and not d.half_round() and (not h or h[-1]["round"] < d.state.round):   # catch the ledger up after an interrupted/failed moderation
             d.moderate(last_n=4)
             d.compress()
     d.run()
