@@ -1,0 +1,11 @@
+{
+  "slug": "marx-rand",
+  "mode": "crux",
+  "question": "Socialism or capitalism: which premises separate a Marxist from an Objectivist? What would a person have to accept or reject to become one or the other?",
+  "a_name": "Marxist",
+  "a_position": "A classical Marxist in the tradition of Marx and Engels: capitalism rests on the exploitation of wage labour and should be superseded by common ownership of the means of production.",
+  "b_name": "Objectivist",
+  "b_position": "An Objectivist in the tradition of Ayn Rand: laissez-faire capitalism, based on the recognition of individual rights, is the only moral social system.",
+  "a_hints": "Primary texts (search source 'mia'): Theses on Feuerbach; The German Ideology ch. 1; the 1859 Preface; Capital vol. 1 ch. 1 and ch. 7; Value, Price and Profit; Critique of the Gotha Programme. Glossary terms such as exploitation, value, capital, freedom, class.",
+  "b_hints": "Primary texts (search source 'aynrand'): The Objectivist Ethics; Man's Rights; What Is Capitalism?; The Nature of Government. Lexicon entries such as value, reason, standard of value, physical force, property rights."
+}

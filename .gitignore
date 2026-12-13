@@ -1,0 +1,5 @@
+# Run outputs contain downloaded source texts (some under copyright) and full model logs.
+# Publish curated write-ups in reports/ instead.
+runs/
+*.out
+__pycache__/
