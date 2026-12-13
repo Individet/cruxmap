@@ -224,6 +224,19 @@ def parse_state_block(text: str) -> tuple[str, dict]:
     return body.strip(), st
 
 
+def recover_draft(final: str, drafts: list) -> str:
+    """The model sometimes writes its argument next to a tool call and then sends only a stub or the STATE block.
+
+    If the final message has little prose of its own, put the longest such draft back in front of it.
+    """
+    prose = final.partition("=== STATE ===")[0].strip()
+    best = max(drafts, key=len, default="")
+    if len(prose) >= 400 or len(best) < 400 or len(best) <= len(prose):
+        return final
+    state = final[final.find("=== STATE ==="):] if "=== STATE ===" in final else ""
+    return best.partition("=== STATE ===")[0].strip() + ("\n" + state if state else "")
+
+
 def extract_json(text: str):
     text = strip_think(text)
     m = re.search(r"```(?:json)?\s*(\{.*\})\s*```", text, re.S)
@@ -311,6 +324,7 @@ class Debate:
             {"role": "user", "content": user},
         ]
         used = []
+        drafts = []      # prose the model wrote in the same message as a tool call
         final, finish = None, None
         for i in range(MAX_TOOL_ROUNDS + 1):
             use_tools = i < MAX_TOOL_ROUNDS
@@ -329,6 +343,7 @@ class Debate:
                     break
                 continue
             messages.append({"role": "assistant", "content": msg.get("content") or "", "tool_calls": calls})
+            drafts.append(strip_think(msg.get("content")))
             for c in calls:
                 fn = c["function"]["name"]
                 try:
@@ -357,7 +372,7 @@ class Debate:
             msg, finish = self.llm.chat(messages, role=f"{who}:{name}:forced", thinking=False,
                                          meta={"turn": n, "kind": kind, "iter": f"forced{attempt}"})
             final = strip_think(msg.get("content"))
-        final = final or "(no answer produced)"
+        final = recover_draft(final or "(no answer produced)", drafts)
         body, st = parse_state_block(final) if want_state else (final, {})
         turn = {"n": n, "speaker": f"{who}:{name}", "who": who, "text": body, "state": st, "tools": used, "kind": kind,
                 "unverified_quotes": unverified_quotes(body, self.reg)}
