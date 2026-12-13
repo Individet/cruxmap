@@ -32,6 +32,29 @@ On this task, debating did not help. The same tokens spent by one agent gave a c
   agent's from its own draft. Compression may explain part of the debate's jargon and lost precision.
 - The judges are language models, and all three texts broke the 900-word limit.
 
+## Second debate, with the fixed citation checker
+The debate was run again on the same topic with the new checker (and the dropped-text fixes from report 002): 8 rounds,
+219,373 output tokens, so about 13% more than the single agent had. No signed map this time either.
+
+Two new Opus judges graded all four texts together, blind, under different letter assignments:
+
+| | judge 3 | judge 4 | mean | citation accuracy (1-10) |
+|---|---|---|---|---|
+| Single agent, full budget | 53 | 52 | 52.5 | 9, 9 |
+| Single agent, first draft | 47 | 42 | 44.5 | 7, 6 |
+| Debate, new checker | 33 | 38 | 35.5 | 7, 9 |
+| Debate, old checker | 32 | 37 | 34.5 | 7, 6 |
+
+Scores are only comparable within one batch of judges, so do not compare these with the first table.
+
+- The new checker helped quotations: both judges found every quotation they checked in the new debate's text verbatim.
+- It did not close the gap. Overall the two debates are about equal, and both are well behind the single agent.
+- Both judges named the same worst error in the new debate: it lists among **shared** premises that hunger can make a
+  formally free contract coercive, and has the Objectivist grant this. Rand rejects it. The debater playing the Objectivist
+  conceded something its own side would not, the same yielding seen in report 001.
+
+This removes the citation checker as the explanation. The other limits above still apply.
+
 ## Next
 A puzzle benchmark with answers computed by brute force (`bench.py`) compares debate with majority voting and
 self-revision on equal tokens. It needs no judge. Results will be added here.
