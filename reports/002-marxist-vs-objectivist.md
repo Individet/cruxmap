@@ -26,18 +26,43 @@ Both accepted that exploitation in Marx's sense involves no fraud, so pointing t
 - Early strawmen (Rand "making value depend on demand"; a socialised Robinson Crusoe) were dropped after checking or challenge.
 
 ## What it did badly
-- **Citations.** Debaters declared quotations verbatim against the harness audit without showing the passage. The audit only
-  searches a few chunks of long pages, so which side was right is unknown in several cases.
+- **Citations.** Debaters declared quotations verbatim against the harness audit without showing the passage. The audit of
+  the time only searched a few chunks of long pages, so which side was right was often unknown. Since settled, see below.
 - **Too metaphysical.** The economics was dropped: whether value *is* social labour was never tested. Nor was how Rand justifies
   first ownership of unowned things. The moderator raised both as missed.
 - **Jargon.** The final texts are hard to read for anyone who did not follow the whole exchange.
+
+## Quotations rechecked (2026-12-14)
+The new checker (`quotes.py`) searches the whole of every source read, so the run's quotations could be settled afterwards.
+No model was involved, and the debate itself was not rerun.
+
+Of 142 quoted passages of six words or more, **117 are word for word in a source** and 25 are not. The old check had flagged
+38. By my own reading of the 25:
+
+- **10 are source passages quoted with small changes**, from 7 distinct passages: for example a dropped "thus", "give play"
+  for "gives play", or "the two potential violators" for "there are two potential violators". One is looser: "raised in
+  imagination before it is erected in reality", where the page has "raises his structure in imagination before he erects it
+  in reality".
+- **15 are not presented as source text**: the debaters' own formulations, or restatements of the other side's claim.
+
+The disputes left open in the final report:
+
+| Quotation | Verdict |
+|---|---|
+| "changes his own nature" [S3] | on the page; the audit's two "not found" were wrong |
+| "the nature of individuals thus depends on the material conditions determining their production" [S12] | on the page |
+| "an instrument of labour is a thing … which the labourer interposes between himself and the subject of his labour" [S3] | on the page |
+| "there is only one way to do it: by the use of physical force" [S5] | on the page |
+| "the two potential violators of man's rights" [S5] | slightly misquoted |
+| "nothing can be learned about man by studying society" [S13] | on the page (also in S6) |
+
+This checks wording only, not whether a passage supports the use made of it.
 
 ## Harness bug found during the run
 Argument text written alongside a tool call was dropped. Turns 2 and 7 were restored from the logs before the debate went on,
 and the harness is fixed.
 
 ## Next
-- Audit that locates the exact quotation in the full page instead of sampling chunks.
 - Ask each side to cover economics and history before the map is drafted.
 - A plain-language summary as a required output.
-- Single-model baseline (see report 001).
+- Single-model baseline: done, see report 003.
