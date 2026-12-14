@@ -55,6 +55,29 @@ Scores are only comparable within one batch of judges, so do not compare these w
 
 This removes the citation checker as the explanation. The other limits above still apply.
 
-## Next
-A puzzle benchmark with answers computed by brute force (`bench.py`) compares debate with majority voting and
-self-revision on equal tokens. It needs no judge. Results will be added here.
+## Puzzle benchmark (2026-12-14)
+`bench.py` asks a different question with answers computed by brute force, so no judge is involved: 24 generated puzzles,
+six each of knapsack, scheduling, tour and seating-count problems.
+
+The "debate" here is simpler than above, with no moderator or sources: two independent answers, and while they differ each
+solver sees the other's solution and answers again (at most twice). Voting and self-revision get at least as many output
+tokens as the debate used on that puzzle.
+
+| method | all 24 | the 10 where the first two answers differed | output tokens |
+|---|---|---|---|
+| One answer | 20/24 | 6/10 | 140,441 |
+| Debate | 24/24 | 10/10 | 410,744 |
+| Majority vote | 24/24 | 10/10 | 449,889 |
+| Self-revision | 22/24 | 8/10 | 469,626 |
+
+- **Debate and voting tied.** Neither solved a puzzle the other missed. On these puzzles the gain over one answer is
+  explained just as well by extra independent attempts as by the two seeing each other's work.
+- Debate solved two puzzles that self-revision missed (sign test p=0.50), and four that the single answer missed
+  (p=0.12). With 24 puzzles neither difference is clear of chance.
+- **The puzzles were too easy to separate the methods at the top:** debate and voting got everything right.
+- Three of the single answer's four misses gave no answer at all, so part of what more tokens buys here is finishing within
+  the 14,000-token limit per reply.
+
+## Overall
+On the open-ended map, debate did clearly worse than one agent with the same output budget (one topic). On puzzles it did
+better than one answer, but no better than majority voting. Neither test shows a benefit from the debating itself.
